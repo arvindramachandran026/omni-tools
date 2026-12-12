@@ -21,7 +21,6 @@ services:
       - ADMIN_EMAIL=${ADMIN_EMAIL}
     volumes:
       - data:/data
-      - /var/run/docker.sock:/var/run/docker.sock:ro
     depends_on:
       - app
 

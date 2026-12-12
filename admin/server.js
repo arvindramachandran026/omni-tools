@@ -1,7 +1,6 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
-const { exec } = require('child_process');
 
 const app = express();
 app.use(express.json());
@@ -11,9 +10,6 @@ const DATA_DIR = '/data';
 const REQUESTS_FILE = path.join(DATA_DIR, 'requests.json');
 const EMAILS_FILE = path.join(DATA_DIR, 'emails.txt');
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').toLowerCase();
-// AUTH_CONTAINER_NAME can be set explicitly; if not, we find the container
-// by its compose service label at restart time (works under Coolify's naming).
-const AUTH_CONTAINER_NAME = process.env.AUTH_CONTAINER_NAME || '';
 
 function readRequests() {
   try {
@@ -56,12 +52,10 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-// Landing page
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'landing.html'));
 });
 
-// Request access
 app.post('/request-access', (req, res) => {
   const { name, email, reason } = req.body;
   if (!name || !email)
@@ -74,7 +68,6 @@ app.post('/request-access', (req, res) => {
     return res.json({ ok: true });
   }
 
-  // Check if already approved
   if (readEmails().includes(lc)) {
     return res.json({ ok: true, already: true });
   }
@@ -91,7 +84,6 @@ app.post('/request-access', (req, res) => {
   res.json({ ok: true });
 });
 
-// Admin panel
 app.get('/admin', requireAdmin, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
@@ -113,29 +105,8 @@ app.post('/admin/approve', requireAdmin, (req, res) => {
     writeRequests(requests);
   }
 
-  // Restart auth container so it re-reads emails.txt.
-  // Use explicit name if provided, otherwise find by compose service label.
-  const findAndRestart = (name) => {
-    exec(`docker restart ${name}`, (err) => {
-      if (err) console.error('[admin] docker restart failed:', err.message);
-      else console.log('[admin] auth container restarted — approved', email);
-    });
-  };
-  if (AUTH_CONTAINER_NAME) {
-    findAndRestart(AUTH_CONTAINER_NAME);
-  } else {
-    exec(
-      'docker ps --filter label=com.docker.compose.service=auth -q --no-trunc',
-      (err, stdout) => {
-        if (err || !stdout.trim()) {
-          console.error('[admin] could not find auth container:', err?.message);
-          return;
-        }
-        findAndRestart(stdout.trim().split('\n')[0]);
-      }
-    );
-  }
-
+  // The auth entrypoint watches /data/emails.txt every 10s and auto-restarts
+  // oauth2-proxy when it detects a change — no Docker socket needed.
   res.json({ ok: true });
 });
 
