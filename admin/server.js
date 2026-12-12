@@ -1,5 +1,6 @@
 const express = require('express');
 const fs = require('fs');
+const http = require('http');
 const path = require('path');
 
 const app = express();
@@ -105,8 +106,6 @@ app.post('/admin/approve', requireAdmin, (req, res) => {
     writeRequests(requests);
   }
 
-  // The auth entrypoint watches /data/emails.txt every 10s and auto-restarts
-  // oauth2-proxy when it detects a change — no Docker socket needed.
   res.json({ ok: true });
 });
 
@@ -122,6 +121,29 @@ app.post('/admin/reject', requireAdmin, (req, res) => {
   }
 
   res.json({ ok: true });
+});
+
+// Catch-all: proxy everything else to the omni-tools app container
+const APP_HOST = process.env.APP_HOST || 'app';
+app.use((req, res) => {
+  const proxyReq = http.request(
+    {
+      hostname: APP_HOST,
+      port: 80,
+      path: req.url,
+      method: req.method,
+      headers: req.headers
+    },
+    (proxyRes) => {
+      res.writeHead(proxyRes.statusCode, proxyRes.headers);
+      proxyRes.pipe(res, { end: true });
+    }
+  );
+  proxyReq.on('error', (err) => {
+    console.error('[proxy]', err.message);
+    if (!res.headersSent) res.status(502).send('Bad Gateway');
+  });
+  req.pipe(proxyReq, { end: true });
 });
 
 const PORT = process.env.PORT || 3000;
