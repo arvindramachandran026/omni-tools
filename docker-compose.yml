@@ -19,8 +19,6 @@ services:
     environment:
       # Your Google account email — only this email can access /admin
       - ADMIN_EMAIL=${ADMIN_EMAIL}
-      # Must match the container_name set on the auth service below
-      - AUTH_CONTAINER_NAME=omni-tools-auth
     volumes:
       - data:/data
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -29,7 +27,6 @@ services:
 
   auth:
     build: ./auth
-    container_name: omni-tools-auth
     restart: unless-stopped
     ports:
       - "4180:4180"

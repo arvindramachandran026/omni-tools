@@ -11,7 +11,9 @@ const DATA_DIR = '/data';
 const REQUESTS_FILE = path.join(DATA_DIR, 'requests.json');
 const EMAILS_FILE = path.join(DATA_DIR, 'emails.txt');
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').toLowerCase();
-const AUTH_CONTAINER = process.env.AUTH_CONTAINER_NAME || 'omni-tools-auth';
+// AUTH_CONTAINER_NAME can be set explicitly; if not, we find the container
+// by its compose service label at restart time (works under Coolify's naming).
+const AUTH_CONTAINER_NAME = process.env.AUTH_CONTAINER_NAME || '';
 
 function readRequests() {
   try {
@@ -111,11 +113,28 @@ app.post('/admin/approve', requireAdmin, (req, res) => {
     writeRequests(requests);
   }
 
-  // Restart auth container so it re-reads emails.txt
-  exec(`docker restart ${AUTH_CONTAINER}`, (err) => {
-    if (err) console.error('[admin] docker restart failed:', err.message);
-    else console.log('[admin] auth container restarted — approved', email);
-  });
+  // Restart auth container so it re-reads emails.txt.
+  // Use explicit name if provided, otherwise find by compose service label.
+  const findAndRestart = (name) => {
+    exec(`docker restart ${name}`, (err) => {
+      if (err) console.error('[admin] docker restart failed:', err.message);
+      else console.log('[admin] auth container restarted — approved', email);
+    });
+  };
+  if (AUTH_CONTAINER_NAME) {
+    findAndRestart(AUTH_CONTAINER_NAME);
+  } else {
+    exec(
+      'docker ps --filter label=com.docker.compose.service=auth -q --no-trunc',
+      (err, stdout) => {
+        if (err || !stdout.trim()) {
+          console.error('[admin] could not find auth container:', err?.message);
+          return;
+        }
+        findAndRestart(stdout.trim().split('\n')[0]);
+      }
+    );
+  }
 
   res.json({ ok: true });
 });
