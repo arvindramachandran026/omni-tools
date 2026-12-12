@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DocTools</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fff;color:#111;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+    .card{width:100%;max-width:400px}
+    .logo{font-size:26px;font-weight:700;letter-spacing:-0.5px;margin-bottom:6px}
+    .logo span{color:#2563eb}
+    .tagline{color:#666;font-size:14px;line-height:1.6;margin-bottom:32px}
+    .btn{display:block;width:100%;padding:12px;border-radius:8px;font-size:15px;font-weight:500;cursor:pointer;text-align:center;text-decoration:none;border:none;transition:background .15s}
+    .btn-primary{background:#2563eb;color:#fff}
+    .btn-primary:hover{background:#1d4ed8}
+    .divider{border:none;border-top:1px solid #eee;margin:28px 0}
+    .section-label{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#6b7280;margin-bottom:14px}
+    .form-group{margin-bottom:12px}
+    label{display:block;font-size:13px;font-weight:500;color:#444;margin-bottom:5px}
+    input,textarea{width:100%;padding:9px 11px;border:1.5px solid #e5e5e5;border-radius:6px;font-size:14px;outline:none;transition:border-color .15s;font-family:inherit}
+    input:focus,textarea:focus{border-color:#2563eb}
+    textarea{resize:vertical;min-height:68px}
+    .btn-secondary{background:#f4f4f4;color:#333;border:1px solid #e0e0e0}
+    .btn-secondary:hover{background:#eaeaea}
+    .notice{padding:12px 14px;border-radius:8px;font-size:13px;display:none;margin-top:12px}
+    .notice-success{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}
+    .notice-warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">Doc<span>Tools</span></div>
+  <div class="tagline">A private toolkit for documents, PDFs, images &amp; more.<br>All processing happens in your browser — nothing is uploaded.</div>
+
+  <a href="/oauth2/sign_in" class="btn btn-primary">Sign in with Google →</a>
+
+  <div id="notApproved" class="notice notice-warn" style="display:none">
+    Your Google account isn't approved yet. Fill in the form below to request access.
+  </div>
+
+  <hr class="divider">
+
+  <div class="section-label">Request Access</div>
+  <form id="requestForm">
+    <div class="form-group">
+      <label>Name</label>
+      <input type="text" name="name" required placeholder="Your name" autocomplete="name">
+    </div>
+    <div class="form-group">
+      <label>Email</label>
+      <input type="email" name="email" required placeholder="you@gmail.com" autocomplete="email" id="emailInput">
+    </div>
+    <div class="form-group">
+      <label>Reason <span style="color:#6b7280;font-weight:400">(optional)</span></label>
+      <textarea name="reason" placeholder="Why do you need access?"></textarea>
+    </div>
+    <button type="submit" class="btn btn-secondary">Request Access</button>
+  </form>
+  <div class="notice notice-success" id="successMsg">✓ Request submitted! You'll receive access once it's approved.</div>
+</div>
+
+<script>
+  // Show "not approved" notice if redirected here after OAuth denied
+  const params = new URLSearchParams(location.search);
+  if (params.has('not_approved')) {
+    document.getElementById('notApproved').style.display = 'block';
+  }
+
+  document.getElementById('requestForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const btn = form.querySelector('button');
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+
+    try {
+      const res = await fetch('/request-access', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          name: form.name.value,
+          email: form.email.value,
+          reason: form.reason.value
+        })
+      });
+      if (res.ok) {
+        form.style.display = 'none';
+        document.getElementById('successMsg').style.display = 'block';
+      } else {
+        btn.disabled = false;
+        btn.textContent = 'Request Access';
+        alert('Something went wrong. Please try again.');
+      }
+    } catch {
+      btn.disabled = false;
+      btn.textContent = 'Request Access';
+      alert('Something went wrong. Please try again.');
+    }
+  });
+</script>
+</body>
+</html>

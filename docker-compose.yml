@@ -4,30 +4,58 @@ services:
     restart: unless-stopped
     # nginx on port 80, internal only — not exposed
 
+  router:
+    image: nginx:alpine
+    restart: unless-stopped
+    volumes:
+      - ./router/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+      - admin
+
+  admin:
+    build: ./admin
+    restart: unless-stopped
+    environment:
+      # Your Google account email — only this email can access /admin
+      - ADMIN_EMAIL=${ADMIN_EMAIL}
+      # Must match the container_name set on the auth service below
+      - AUTH_CONTAINER_NAME=omni-tools-auth
+    volumes:
+      - data:/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - app
+
   auth:
     build: ./auth
+    container_name: omni-tools-auth
     restart: unless-stopped
     ports:
       - "4180:4180"
     environment:
-      # --- Google OAuth credentials (get from console.cloud.google.com) ---
+      # --- Google OAuth credentials ---
       - OAUTH2_PROXY_CLIENT_ID=${GOOGLE_CLIENT_ID}
       - OAUTH2_PROXY_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
 
-      # --- Cookie secret: run `openssl rand -base64 32` to generate ---
+      # --- Cookie secret (URL-safe base64, 32 bytes) ---
       - OAUTH2_PROXY_COOKIE_SECRET=${COOKIE_SECRET}
 
       # --- Auth proxy config ---
       - OAUTH2_PROXY_PROVIDER=google
-      - OAUTH2_PROXY_UPSTREAMS=http://app:80
+      - OAUTH2_PROXY_UPSTREAMS=http://router:80
       - OAUTH2_PROXY_HTTP_ADDRESS=0.0.0.0:4180
       - OAUTH2_PROXY_EMAIL_DOMAINS=*
       - OAUTH2_PROXY_COOKIE_SECURE=true
       - OAUTH2_PROXY_SKIP_PROVIDER_BUTTON=true
       - OAUTH2_PROXY_REDIRECT_URL=${REDIRECT_URL:-https://doctools.askpolu.com/oauth2/callback}
 
-      # --- Comma-separated list of allowed Google accounts ---
-      # Example: ALLOWED_EMAILS=you@gmail.com,friend@gmail.com
+      # --- Initial allowed emails (comma-separated); managed via /admin after first deploy ---
       - ALLOWED_EMAILS=${ALLOWED_EMAILS}
+    volumes:
+      - data:/data
     depends_on:
-      - app
+      - router
+
+volumes:
+  data:

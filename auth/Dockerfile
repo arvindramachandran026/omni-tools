@@ -15,8 +15,9 @@ RUN apk add --no-cache ca-certificates \
     && rm -rf /tmp/* \
     && apk del .build-deps
 
-RUN mkdir -p /etc/oauth2-proxy
+RUN mkdir -p /data /templates
 COPY entrypoint.sh /entrypoint.sh
+COPY templates/ /templates/
 RUN chmod +x /entrypoint.sh
 
 ENTRYPOINT ["/entrypoint.sh"]
