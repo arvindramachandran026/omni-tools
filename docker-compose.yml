@@ -1,0 +1,33 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    # nginx on port 80, internal only — not exposed
+
+  auth:
+    build: ./auth
+    restart: unless-stopped
+    ports:
+      - "4180:4180"
+    environment:
+      # --- Google OAuth credentials (get from console.cloud.google.com) ---
+      - OAUTH2_PROXY_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - OAUTH2_PROXY_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+
+      # --- Cookie secret: run `openssl rand -base64 32` to generate ---
+      - OAUTH2_PROXY_COOKIE_SECRET=${COOKIE_SECRET}
+
+      # --- Auth proxy config ---
+      - OAUTH2_PROXY_PROVIDER=google
+      - OAUTH2_PROXY_UPSTREAMS=http://app:80
+      - OAUTH2_PROXY_HTTP_ADDRESS=0.0.0.0:4180
+      - OAUTH2_PROXY_EMAIL_DOMAINS=*
+      - OAUTH2_PROXY_COOKIE_SECURE=true
+      - OAUTH2_PROXY_SKIP_PROVIDER_BUTTON=true
+      - OAUTH2_PROXY_REDIRECT_URL=${REDIRECT_URL:-https://doctools.askpolu.com/oauth2/callback}
+
+      # --- Comma-separated list of allowed Google accounts ---
+      # Example: ALLOWED_EMAILS=you@gmail.com,friend@gmail.com
+      - ALLOWED_EMAILS=${ALLOWED_EMAILS}
+    depends_on:
+      - app
