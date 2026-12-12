@@ -1,6 +1,6 @@
 services:
   app:
-    build: .
+    image: iib0011/omni-tools:latest
     restart: unless-stopped
     # nginx on port 80, internal only — not exposed
 
