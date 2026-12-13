@@ -2,10 +2,16 @@ services:
   app:
     image: iib0011/omni-tools:latest
     restart: unless-stopped
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.5
 
   admin:
     build: ./admin
     restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
     environment:
       - ADMIN_EMAIL=${ADMIN_EMAIL}
     volumes:
@@ -14,6 +20,9 @@ services:
   auth:
     build: ./auth
     restart: unless-stopped
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.5
     ports:
       - "4180:4180"
     environment:
